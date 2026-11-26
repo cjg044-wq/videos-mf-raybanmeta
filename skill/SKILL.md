@@ -1,0 +1,91 @@
+---
+name: videos-mf-raybanmeta
+description: Editar videos POV de Martin Fierro Mates grabados con los anteojos Ray-Ban Meta: cortar silencios y partes que no se entienden, mantener el hilo y subtitular fuera de la zona segura. Entrega siempre 9:16 y 3:4.
+---
+
+# Videos MF Ray-Ban Meta (POV, primera persona)
+
+Para Reels/TikToks grabados con los Ray-Ban Meta: la cámara es la mirada de quien habla (manos, mesa, productos, el local). Referencia (IMG_3115, nov 2026): armar un pedido de yerba Baldo para un cliente de Japón contando lo que se hace mientras se hace. Todo en español rioplatense (voseo).
+
+**Edición mínima.** Solo tres cosas, en este orden de importancia:
+1. **Cortar tiempos muertos y silencios.**
+2. **Borrar las partes que no se entienden.**
+3. **Mantener un hilo conductor.**
+
+Más **subtítulos abajo, siempre fuera de la zona segura** de Instagram/TikTok. Nada de carteles, stickers, logos, b-roll, transiciones ni efectos de sonido salvo pedido (si los piden, usar los criterios de `videos-mf-hablado`).
+
+**Entrega: SIEMPRE los dos formatos, 9:16 (1080×1920) y 3:4 (1080×1440)**, mandados juntos con SendUserFile.
+
+## 1. Kit (repo de GitHub: costo de tokens ~0)
+
+Todo el código, la tipografía y esta skill están en **https://github.com/cjg044-wq/videos-mf-raybanmeta**. No reescribir los scripts: clonar y usar.
+
+```bash
+[ -d ~/videos-mf-raybanmeta ] || git clone --depth 1 https://github.com/cjg044-wq/videos-mf-raybanmeta ~/videos-mf-raybanmeta
+source ~/videos-mf-raybanmeta/scripts/setup.sh   # Outfit, dependencias, Whisper small desde npm (sha256); exporta KIT y WHISPER_MODEL
+```
+- `export` no persiste entre llamadas a Bash: en cada comando, anteponer `export KIT=~/videos-mf-raybanmeta WHISPER_MODEL=~/whisper_small`.
+- No leer los scripts enteros salvo que algo falle: el README del repo resume cómo se usan.
+- Si se mejora un script, commitear y pushear al repo (pedir acceso de escritura con `add_repo` access `push` si hace falta) y actualizar `skill/SKILL.md` del repo.
+- **Videos fuente: siempre adjuntos en el chat**, nunca desde Drive. Pueden ser varios clips: ordenarlos por `creation_time` (`ffprobe -show_entries format_tags=creation_time`) y confirmar el orden si el contenido sugiere otro.
+
+## 2. Flujo
+
+```bash
+mkdir -p edit out
+python3 $KIT/scripts/transcribe.py clip1.mp4 edit/t1.json               # uno por clip
+python3 $KIT/scripts/analyze.py clip1.mp4:edit/t1.json [clip2.mp4:edit/t2.json] --out edit
+#   -> edit/edl_draft.json (tramos con voz), edit/transcript_all.json, edit/report.txt
+cp edit/edl_draft.json edit/edl.json       # editar según §3
+python3 $KIT/scripts/build.py edit/edl.json edit/transcript_all.json out/<nombre> edit/subs_fix.json
+python3 $KIT/scripts/safezone_check.py out/<nombre>_9x16.mp4 9x16 out/sz_9x16.jpg
+python3 $KIT/scripts/safezone_check.py out/<nombre>_3x4.mp4 3x4 out/sz_3x4.jpg
+```
+
+1. `ffprobe` y hoja de contacto (1 frame cada 3–4 s). Ray-Ban Meta graba 3:4 (normalmente 1440×1920, 30 fps); `build.py` normaliza cualquier fuente a 1440×1920 antes de armar.
+2. Transcribir y analizar. Leer `report.txt`: tramos con voz, tramos **SIN VOZ**, segmentos y palabras dudosas.
+3. **Escribir el hilo en 3–6 líneas**: gancho (la primera frase que engancha), los pasos en orden y el cierre/CTA.
+4. **Proponer el plan y esperar el OK**: el hilo, qué se saca y por qué (silencio / no se entiende / repetido / se va del tema / ruido de manos), duración original → final, correcciones de subtítulos y dudas. **Las partes que no se entienden se listan con tiempo y transcripción tentativa: confirmar antes de borrar algo con contenido.**
+5. Editar `edl.json` y `subs_fix.json`, correr `build.py` (≈3 s de proceso por segundo de video; usar timeout largo). Tiene que imprimir **"ZONA SEGURA OK en ambos formatos"**, ~−14 LUFS y true peak ≤ −1 dBFS.
+6. Mirar las hojas `sz_*.jpg` (ningún subtítulo toca el rojo) y frames de los cortes. Leer la transcripción final de corrido: tiene que sonar natural.
+7. Entregar los dos `.mp4` juntos con una línea: duración original → final y cantidad de cortes. En la primera entrega de una sesión, mostrar también una hoja de zona segura.
+
+## 3. Criterios de corte
+
+**Tiempos muertos y silencios** (`analyze.py` ya lo propone)
+- Silencios **≥ 0,35 s** fuera, con **0,12 s de margen**. Umbral automático: mediana de la voz −22 dB (entre −45 y −28); si corta palabras suaves o deja ruido, forzar `THR_DB`.
+- Inicio: sacar todo lo previo a la primera palabra útil ("¿graba?", acomodarse). Final: ~0,4 s de aire después de la última palabra. **Nunca cortar la última palabra**: `analyze.py` estira cada tramo hasta el fin de la última palabra de Whisper +0,15 s.
+- **Tramos SIN VOZ**: si muestran una acción que suma al hilo (abrir la caja, mostrar el producto, cerrar el paquete), dejar **hasta ~1,2 s** agregándolos a `edl.json`; si es ruido de manos (cinta, cartón, bolsa) o no suma, afuera.
+- Ritmo de la referencia: un plano cada ~4–5 s. Sin duración objetivo.
+
+**Partes que no se entienden**
+- Candidatas: las que marca `report.txt` (palabras con contenido < 0,5 de confianza, segmentos con `avg_logprob` < −1 o `no_speech_prob` > 0,6), voz tapada por ruido u otra persona, palabras arrastradas o cortadas, balbuceos ("eh", "este…") que no sirven de pausa.
+- Re-transcribir el pedazo: `transcribe.py clip.mp4 edit/x.json --start S --end E --prompt "contexto"`. Si sigue sin entenderse y no aporta al hilo, sale; si aporta, preguntar al usuario.
+- Arranques en falso y tomas repetidas: quedarse con la versión más limpia y completa.
+
+**Hilo conductor**
+- El video tiene que entenderse solo con lo que queda: gancho → pasos en orden → cierre. No reordenar salvo pedido (en un POV el orden real es parte del relato).
+- Sacar desvíos ("esperá que busco la tijera"); proponer en vez de cortar los que son graciosos o humanos y no frenan el ritmo.
+- Si un corte deja una frase sin sentido, ajustarlo o dejar el pedazo.
+- Cortes **secos**, sin transiciones. Si dos tramos seguidos tienen casi el mismo encuadre y el salto molesta: `"punch_in": 1.07` en uno.
+- En 9:16, si las manos o el producto quedan cortados en un tramo, usar `"dx"` (±180 px) en ese tramo.
+
+## 4. Subtítulos y zonas seguras
+
+| Formato | Abajo | Arriba | Izq. | Der. | Texto permitido |
+|---|---|---|---|---|---|
+| 9:16 1080×1920 | 500 | 250 | 60 | 140 | x 60–940, y 250–1420 |
+| 3:4 1080×1440 | 380 | 190 | 180 | 240 | x 180–840, y 190–1060 |
+
+El 3:4 cubre los dos modos en que las apps pueden mostrarlo (con barras o agrandado para llenar 9:16).
+
+- Estilo (de la referencia): **una palabra por bloque**, MAYÚSCULAS, blanco, Outfit ExtraBold 78 px angostada (ScaleX 88), sombra negra suave, pop de 90 ms al entrar; palabras largas se achican solas. La referencia ponía los subtítulos dentro de la zona tapada: **no copiar esa altura**.
+- Cada palabra va desde su inicio (+0,1 s, Whisper adelanta) hasta la siguiente; mínimo 0,25 s; tras una pausa, hasta 0,2 s más (máx. 0,8 s).
+- Correcciones en `subs_fix.json` (`{"37.46": "MATECITO"}`, clave = inicio de la palabra con 2 decimales; `""` borra). Whisper suele errar: Baldo ("valdas"), burbuja ("buruja"), embalar ("envalar"), stickers, marcas (Canarias, Pindaré, Kurupí, Verdecita, Sara, Rei Verde), "Martin Fierro Mates". Confirmar las dudas con el usuario.
+- Sin colores de resaltado salvo pedido (si lo piden: naranja #F6A866).
+
+## 5. Audio y salida
+
+- Sin música ni efectos salvo pedido. `build.py`: fades de 30 ms por tramo, fade de 50 ms al inicio, loudnorm de dos pasadas a −14 LUFS, limitador; H.264 CRF 20, AAC 192 k, 30 fps. No se puede escuchar: medir y decirlo.
+- Sin estabilización ni corrección de color salvo pedido.
+- Links de Instagram no se pueden abrir desde acá: pedir una grabación de pantalla con sonido.
