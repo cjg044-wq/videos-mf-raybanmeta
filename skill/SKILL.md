@@ -38,10 +38,12 @@ mkdir -p edit out
 python3 $KIT/scripts/transcribe.py clip1.mp4 edit/t1.json               # uno por clip
 python3 $KIT/scripts/analyze.py clip1.mp4:edit/t1.json [clip2.mp4:edit/t2.json] --out edit
 #   -> edit/edl_draft.json (tramos con voz), edit/transcript_all.json, edit/report.txt
-cp edit/edl_draft.json edit/edl.json       # editar según §3
+# elegir ventanas (script con [(clip, inicio, fin)] que recorta edl_draft.json) -> edit/edl_sel.json
+python3 $KIT/scripts/fillers.py edit/edl_sel.json edit/transcript_all.json edit/edl.json   # corta muletillas
 python3 $KIT/scripts/build.py edit/edl.json edit/transcript_all.json out/<nombre> edit/subs_fix.json
 python3 $KIT/scripts/safezone_check.py out/<nombre>_9x16.mp4 9x16 out/sz_9x16.jpg
 python3 $KIT/scripts/safezone_check.py out/<nombre>_3x4.mp4 3x4 out/sz_3x4.jpg
+python3 $KIT/scripts/transcribe.py out/<nombre>_3x4.mp4 edit/check.json   # verificación: re-transcribir el resultado
 ```
 
 1. `ffprobe` y hoja de contacto (1 frame cada 3–4 s). Ray-Ban Meta graba 3:4 (normalmente 1440×1920, 30 fps); `build.py` normaliza cualquier fuente a 1440×1920 antes de armar.
@@ -49,8 +51,9 @@ python3 $KIT/scripts/safezone_check.py out/<nombre>_3x4.mp4 3x4 out/sz_3x4.jpg
 3. **Escribir el hilo en 3–6 líneas**: gancho (la primera frase que engancha), los pasos en orden y el cierre/CTA.
 4. **Proponer el plan y esperar el OK**: el hilo, qué se saca y por qué (silencio / no se entiende / repetido / se va del tema / ruido de manos), duración original → final, correcciones de subtítulos y dudas. **Las partes que no se entienden se listan con tiempo y transcripción tentativa: confirmar antes de borrar algo con contenido.**
 5. Editar `edl.json` y `subs_fix.json`, correr `build.py` (≈3 s de proceso por segundo de video; usar timeout largo). Tiene que imprimir **"ZONA SEGURA OK en ambos formatos"**, ~−14/−15 LUFS y true peak ≤ −1 dBFS (si queda apenas arriba, bajar 0,3 dB solo el audio con `-c:v copy -af volume=-0.3dB`).
-6. Mirar las hojas `sz_*.jpg` (ningún subtítulo toca el rojo) y frames de los cortes. Leer la transcripción final de corrido: tiene que sonar natural.
-7. Entregar los dos `.mp4` juntos con una línea: duración original → final y cantidad de cortes. En la primera entrega de una sesión, mostrar también una hoja de zona segura.
+6. Mirar las hojas `sz_*.jpg` (ningún subtítulo toca el rojo) y frames de los cortes.
+7. **Verificar escuchando con Whisper** (no se puede escuchar): re-transcribir el video terminado y leerlo de corrido. Tiene que sonar natural, sin frases repetidas, sin muletillas y sin palabras comidas en los bordes de los cortes (ej. un tramo que terminaba en "tuvimos que… [esperar]" y dejaba un ruido que sonaba "de"). Si falta una palabra, medir el RMS alrededor (ventanas de 50 ms) para ubicarla y agregarla como tramo.
+8. Entregar los dos `.mp4` juntos con una línea: duración original → final y cantidad de cortes. En la primera entrega de una sesión, mostrar también una hoja de zona segura.
 
 ## 3. Criterios de corte
 
@@ -65,6 +68,13 @@ python3 $KIT/scripts/safezone_check.py out/<nombre>_3x4.mp4 3x4 out/sz_3x4.jpg
 - Candidatas: las que marca `report.txt` (palabras con contenido < 0,5 de confianza, segmentos con `avg_logprob` < −1 o `no_speech_prob` > 0,6), voz tapada por ruido u otra persona, palabras arrastradas o cortadas, balbuceos ("eh", "este…") que no sirven de pausa.
 - Re-transcribir el pedazo: `transcribe.py clip.mp4 edit/x.json --start S --end E --prompt "contexto"`. Si sigue sin entenderse y no aporta al hilo, sale; si aporta, preguntar al usuario.
 - Arranques en falso y tomas repetidas: quedarse con la versión más limpia y completa.
+- **Frases repetidas**: si la misma idea se dice dos veces seguidas (ej. "una locura, estos días ha sido con los torpedos nuevos" y enseguida "ha sido una locura estos días con los nuevos torpedos que trajimos de orfebrería"), dejar **una sola**, la más completa. Leer el texto final buscando repeticiones.
+
+**Muletillas: eliminarlas todas**
+- `transcribe.py` pide las muletillas por defecto (con un prompt de disfluencias Whisper escribe "eh", "este", "o sea" en vez de omitirlas). `fillers.py` las corta de los tramos y ajusta cada corte al punto de menor energía.
+- Se cortan: eh/ehh/em/mmm/ah; "este" de relleno (con coma, pausa después o justo después de una coma: "los detalles, este cincelado"); "o sea"; "sí" interjección entre comas; "bueno" de relleno ("así que bueno,", "y bueno,"). No se corta el "Bueno, gente" que abre una parte.
+- Revisar la lista que imprime: si corta algo con contenido, conservarlo con `--keep "clip@inicio|palabra"`. Si "que bueno" o "es que" quedan pegados (Whisper les da el mismo inicio), cortar la frase desde la palabra siguiente en vez de cortar la muletilla sola.
+- Whisper a veces da duración cero a una palabra o mete un "muy" de más: comparar con la transcripción sin prompt de muletillas (`--no-fillers`) cuando un pedazo suene raro.
 
 **Hilo conductor**
 - El video tiene que entenderse solo con lo que queda: gancho → pasos en orden → cierre. No reordenar salvo pedido (en un POV el orden real es parte del relato).
@@ -82,7 +92,8 @@ python3 $KIT/scripts/safezone_check.py out/<nombre>_3x4.mp4 3x4 out/sz_3x4.jpg
 
 El 3:4 cubre los dos modos en que las apps pueden mostrarlo (con barras o agrandado para llenar 9:16).
 
-- Estilo (de la referencia): **una palabra por bloque**, MAYÚSCULAS, blanco, Outfit ExtraBold 78 px angostada (ScaleX 88), sombra negra suave, pop de 90 ms al entrar; palabras largas se achican solas. La referencia ponía los subtítulos dentro de la zona tapada: **no copiar esa altura**.
+- Estilo (de la referencia): **una palabra por bloque**, MAYÚSCULAS, blanco, Outfit ExtraBold 78 px angostada (ScaleX 88), **reborde negro grueso (Outline 5)** y sombra 3 para que resalte sobre cualquier fondo; palabras largas se achican solas.
+- **Entrada con salto** (medida cuadro a cuadro en la referencia): la palabra arranca al 80 %, en ~45 ms se pasa al **135 %** y en ~130 ms se acomoda al 100 %, subiendo 18 px. La posición de reposo queda 18 px arriba del límite para que el salto arranque justo en el borde de la zona segura y nunca la pise; el pico se limita en palabras largas para no salirse a los costados. Variables `OUTLINE`, `SHADOW` y `POP_*` en `subs_pov.py`. La referencia ponía los subtítulos dentro de la zona tapada: **no copiar esa altura**.
 - Cada palabra va desde su inicio (+0,1 s, Whisper adelanta) hasta la siguiente; mínimo 0,25 s; tras una pausa, hasta 0,2 s más (máx. 0,8 s).
 - Correcciones en `subs_fix.json`, con clave `"<clip>@<inicio con 2 decimales>|<palabra>"` (ej. `"c5_4309.mov@9.62|paca": "ALPACA"`; `""` borra). Con varios clips usar siempre el prefijo del clip, y el `|palabra` cuando dos palabras comparten inicio. Generar las claves con un script que busque cada palabra en `transcript_all.json` por clip, tiempo aproximado y texto (no tipear tiempos redondeados a mano). Si Whisper pierde una palabra, agregarla en el bloque vecino (ej. `"caja": "OTRA CAJA"`). Whisper suele errar: Baldo ("valdas"), burbuja ("buruja"), embalar ("envalar"), stickers, marcas (Canarias, Pindaré, Kurupí, Verdecita, Sara, Rei Verde), "Martin Fierro Mates", trajimos ("trabajimos", "tratamos"), yerbas (¡"drogas"!), stock ("esto"), cincelado, alpaca. Modelos de bombillas/bombillones: Timbó, Ceibo, Araucaria, Aguaribay, Curupí, semi-curvo; "el artesano" ("hortel de zona"). Confirmar las dudas con el usuario.
 - Sin colores de resaltado salvo pedido (si lo piden: naranja #F6A866).

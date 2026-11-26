@@ -23,6 +23,11 @@ FS = int(os.environ.get('FS', 78))
 SCALEX = 88
 SHIFT = float(os.environ.get('SHIFT', 0.10))   # Whisper adelanta los inicios
 MIN_DUR, HOLD, MAX_HOLD = 0.25, 0.20, 0.80
+OUTLINE = int(os.environ.get('OUTLINE', 5))   # reborde negro grueso para que resalte sobre cualquier fondo
+SHADOW = int(os.environ.get('SHADOW', 3))
+# Entrada con salto (copiada cuadro a cuadro del video de referencia, 30 fps):
+# arranca al 80 %, en ~45 ms se pasa al 135 % y en ~130 ms se acomoda al 100 %; sube 18 px mientras tanto.
+POP_FROM, POP_PEAK, T_PEAK, T_END, JUMP = 80, 135, 45, 130, 18
 STRIP = ' .,;:¿?¡!"“”…'
 
 
@@ -103,7 +108,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: POV,Outfit ExtraBold,{FS},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,{SCALEX},100,1,0,1,2,4,2,{F['L']},{F['R']},{F['BOTTOM']},1
+Style: POV,Outfit ExtraBold,{FS},&H00FFFFFF,&H00FFFFFF,&H00000000,&H78000000,0,0,0,0,{SCALEX},100,1,0,1,{OUTLINE},{SHADOW},2,{F['L']},{F['R']},{F['BOTTOM']},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -120,7 +125,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             continue
         fs = fit_size(t, avail)
         fs_tag = '' if fs == FS else f'\\fs{fs}'
-        pop = f'\\fscx{int(SCALEX * .75)}\\fscy75\\t(0,90,\\fscx{SCALEX}\\fscy100)'
+        # el pico del salto no puede salirse de la zona libre: se limita para palabras largas
+        w_px = ImageFont.truetype(FONT, fs).getlength(t) * SCALEX / 100 + 2 * OUTLINE
+        peak = max(100, min(POP_PEAK, int(100 * avail * 0.98 / w_px)))
+        sx = lambda pct: int(SCALEX * pct / 100)
+        x, y = F['L'] + avail // 2, F['H'] - F['BOTTOM'] - JUMP   # reposo 18 px arriba: el salto arranca en el límite
+        pop = (f'\\move({x},{y + JUMP},{x},{y},0,{T_END})'
+               f'\\fscx{sx(POP_FROM)}\\fscy{POP_FROM}'
+               f'\\t(0,{T_PEAK},\\fscx{sx(peak)}\\fscy{peak})'
+               f'\\t({T_PEAK},{T_END},\\fscx{SCALEX}\\fscy100)')
         out.append(f"Dialogue: 0,{ts(s)},{ts(end)},POV,,0,0,0,,{{{fs_tag}{pop}}}{t}")
     return head + '\n'.join(out) + '\n', len(out)
 
