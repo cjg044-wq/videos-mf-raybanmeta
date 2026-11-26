@@ -2,7 +2,7 @@
 
 Kit para editar videos POV de **Martin Fierro Mates** grabados con los anteojos **Ray-Ban Meta**.
 Lo usa la skill `videos-mf-raybanmeta` de Claude. Edición mínima: cortar silencios, borrar lo que no se
-entiende, mantener el hilo, y subtítulos fuera de la zona segura. **Siempre se entregan dos versiones: 9:16 y 3:4.**
+entiende, mantener el hilo (videos de 1:00 a 2:30, máximo 3:00), y subtítulos fuera de la zona segura. **Siempre se entregan dos versiones: 9:16 y 3:4.**
 
 ## Uso rápido
 
@@ -31,7 +31,7 @@ python3 $KIT/scripts/safezone_check.py out/video_3x4.mp4 3x4 out/sz_3x4.jpg
 | `safezone_check.py` | Hoja de frames con las zonas tapadas pintadas de rojo. |
 
 `edl.json`: `{"ranges":[{"src":"clip1.mp4","start":1.23,"end":4.56,"punch_in":1.0,"dx":0}]}`
-(`dx` corre el recorte 9:16 a izquierda/derecha, ±180 px). `subs_fix.json`: `{"37.46": "MATECITO"}` (clave = inicio de la palabra con 2 decimales; `""` la borra).
+(`dx` corre el recorte 9:16 a izquierda/derecha, ±180 px). `subs_fix.json`: `{"c5_4309.mov@9.62|paca": "ALPACA"}` (clip@inicio con 2 decimales|palabra; también valen `"9.62"` o `"9.62|paca"` con un solo clip; `""` la borra).
 
 ## Zonas seguras
 

@@ -1,6 +1,6 @@
 ---
 name: videos-mf-raybanmeta
-description: Editar videos POV de Martin Fierro Mates grabados con los anteojos Ray-Ban Meta: cortar silencios y partes que no se entienden, mantener el hilo y subtitular fuera de la zona segura. Entrega siempre 9:16 y 3:4.
+description: Editar videos POV de Martin Fierro Mates grabados con los anteojos Ray-Ban Meta: cortar silencios y partes que no se entienden, mantener el hilo (1:00–2:30, máx. 3:00) y subtitular fuera de la zona segura. Entrega siempre 9:16 y 3:4.
 ---
 
 # Videos MF Ray-Ban Meta (POV, primera persona)
@@ -15,6 +15,8 @@ Para Reels/TikToks grabados con los Ray-Ban Meta: la cámara es la mirada de qui
 Más **subtítulos abajo, siempre fuera de la zona segura** de Instagram/TikTok. Nada de carteles, stickers, logos, b-roll, transiciones ni efectos de sonido salvo pedido (si los piden, usar los criterios de `videos-mf-hablado`).
 
 **Entrega: SIEMPRE los dos formatos, 9:16 (1080×1920) y 3:4 (1080×1440)**, mandados juntos con SendUserFile.
+
+**Duración: ideal entre 1:00 y 2:30; máximo absoluto 3:00** (límite de Reels). Si después de sacar silencios y desvíos el hilo completo dura más, elegir lo mejor de cada parte (gancho, un modelo destacado por caja/tema, cierre) y recortar descripciones largas ("fíjense la forma, el grosor…") hasta entrar en la ventana. Decirlo en el plan con la duración estimada.
 
 ## 1. Kit (repo de GitHub: costo de tokens ~0)
 
@@ -46,17 +48,18 @@ python3 $KIT/scripts/safezone_check.py out/<nombre>_3x4.mp4 3x4 out/sz_3x4.jpg
 2. Transcribir y analizar. Leer `report.txt`: tramos con voz, tramos **SIN VOZ**, segmentos y palabras dudosas.
 3. **Escribir el hilo en 3–6 líneas**: gancho (la primera frase que engancha), los pasos en orden y el cierre/CTA.
 4. **Proponer el plan y esperar el OK**: el hilo, qué se saca y por qué (silencio / no se entiende / repetido / se va del tema / ruido de manos), duración original → final, correcciones de subtítulos y dudas. **Las partes que no se entienden se listan con tiempo y transcripción tentativa: confirmar antes de borrar algo con contenido.**
-5. Editar `edl.json` y `subs_fix.json`, correr `build.py` (≈3 s de proceso por segundo de video; usar timeout largo). Tiene que imprimir **"ZONA SEGURA OK en ambos formatos"**, ~−14 LUFS y true peak ≤ −1 dBFS.
+5. Editar `edl.json` y `subs_fix.json`, correr `build.py` (≈3 s de proceso por segundo de video; usar timeout largo). Tiene que imprimir **"ZONA SEGURA OK en ambos formatos"**, ~−14/−15 LUFS y true peak ≤ −1 dBFS (si queda apenas arriba, bajar 0,3 dB solo el audio con `-c:v copy -af volume=-0.3dB`).
 6. Mirar las hojas `sz_*.jpg` (ningún subtítulo toca el rojo) y frames de los cortes. Leer la transcripción final de corrido: tiene que sonar natural.
 7. Entregar los dos `.mp4` juntos con una línea: duración original → final y cantidad de cortes. En la primera entrega de una sesión, mostrar también una hoja de zona segura.
 
 ## 3. Criterios de corte
 
 **Tiempos muertos y silencios** (`analyze.py` ya lo propone)
-- Silencios **≥ 0,35 s** fuera, con **0,12 s de margen**. Umbral automático: mediana de la voz −22 dB (entre −45 y −28); si corta palabras suaves o deja ruido, forzar `THR_DB`.
+- Silencios **≥ 0,35 s** fuera, con **0,12 s de margen**. Umbral automático: mitad de camino entre el ruido de fondo (percentil 20) y la mediana de la voz, entre −48 y −28 dB (los Ray-Ban graban bajo: voz ~−30 dB, local ~−40 dB). Si corta palabras suaves o deja ruido, forzar `THR_DB`.
+- **Al elegir ventanas a mano, nunca terminar un tramo en el inicio de la última palabra**: usar el fin del tramo de `edl_draft.json` (que ya incluye la palabra entera) y revisar el texto final de corrido (`grep Dialogue out/*_9x16.ass | sed 's/.*}//'`) para detectar palabras perdidas.
 - Inicio: sacar todo lo previo a la primera palabra útil ("¿graba?", acomodarse). Final: ~0,4 s de aire después de la última palabra. **Nunca cortar la última palabra**: `analyze.py` estira cada tramo hasta el fin de la última palabra de Whisper +0,15 s.
 - **Tramos SIN VOZ**: si muestran una acción que suma al hilo (abrir la caja, mostrar el producto, cerrar el paquete), dejar **hasta ~1,2 s** agregándolos a `edl.json`; si es ruido de manos (cinta, cartón, bolsa) o no suma, afuera.
-- Ritmo de la referencia: un plano cada ~4–5 s. Sin duración objetivo.
+- Ritmo de la referencia: un plano cada ~4–5 s.
 
 **Partes que no se entienden**
 - Candidatas: las que marca `report.txt` (palabras con contenido < 0,5 de confianza, segmentos con `avg_logprob` < −1 o `no_speech_prob` > 0,6), voz tapada por ruido u otra persona, palabras arrastradas o cortadas, balbuceos ("eh", "este…") que no sirven de pausa.
@@ -81,7 +84,7 @@ El 3:4 cubre los dos modos en que las apps pueden mostrarlo (con barras o agrand
 
 - Estilo (de la referencia): **una palabra por bloque**, MAYÚSCULAS, blanco, Outfit ExtraBold 78 px angostada (ScaleX 88), sombra negra suave, pop de 90 ms al entrar; palabras largas se achican solas. La referencia ponía los subtítulos dentro de la zona tapada: **no copiar esa altura**.
 - Cada palabra va desde su inicio (+0,1 s, Whisper adelanta) hasta la siguiente; mínimo 0,25 s; tras una pausa, hasta 0,2 s más (máx. 0,8 s).
-- Correcciones en `subs_fix.json` (`{"37.46": "MATECITO"}`, clave = inicio de la palabra con 2 decimales; `""` borra). Whisper suele errar: Baldo ("valdas"), burbuja ("buruja"), embalar ("envalar"), stickers, marcas (Canarias, Pindaré, Kurupí, Verdecita, Sara, Rei Verde), "Martin Fierro Mates". Confirmar las dudas con el usuario.
+- Correcciones en `subs_fix.json`, con clave `"<clip>@<inicio con 2 decimales>|<palabra>"` (ej. `"c5_4309.mov@9.62|paca": "ALPACA"`; `""` borra). Con varios clips usar siempre el prefijo del clip, y el `|palabra` cuando dos palabras comparten inicio. Generar las claves con un script que busque cada palabra en `transcript_all.json` por clip, tiempo aproximado y texto (no tipear tiempos redondeados a mano). Si Whisper pierde una palabra, agregarla en el bloque vecino (ej. `"caja": "OTRA CAJA"`). Whisper suele errar: Baldo ("valdas"), burbuja ("buruja"), embalar ("envalar"), stickers, marcas (Canarias, Pindaré, Kurupí, Verdecita, Sara, Rei Verde), "Martin Fierro Mates", trajimos ("trabajimos", "tratamos"), yerbas (¡"drogas"!), stock ("esto"), cincelado, alpaca. Modelos de bombillas/bombillones: Timbó, Ceibo, Araucaria, Aguaribay, Curupí, semi-curvo; "el artesano" ("hortel de zona"). Confirmar las dudas con el usuario.
 - Sin colores de resaltado salvo pedido (si lo piden: naranja #F6A866).
 
 ## 5. Audio y salida

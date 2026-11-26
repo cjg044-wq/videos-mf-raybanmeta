@@ -65,7 +65,7 @@ m = run(['ffmpeg', '-hide_banner', '-i', f'{work}/base_3x4.mov', '-af',
 js = json.loads(m.stderr[m.stderr.rindex('{'):m.stderr.rindex('}') + 1])
 af = (f"{af0},loudnorm=I={LUFS}:TP=-1.5:LRA=11:measured_I={js['input_i']}:measured_TP={js['input_tp']}:"
       f"measured_LRA={js['input_lra']}:measured_thresh={js['input_thresh']}:offset={js['target_offset']}:"
-      f"linear=true,aresample=48000,alimiter=limit=0.85:level=false")
+      f"linear=true,aresample=48000,alimiter=limit=0.7:level=false")
 
 # 3) subtítulos y render final de cada formato
 ok_all = True

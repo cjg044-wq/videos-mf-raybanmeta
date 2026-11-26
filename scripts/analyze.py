@@ -6,7 +6,7 @@ Escribe en --out (default: edit):
   edl_draft.json     tramos con voz (silencios >= MIN_SIL cortados, con MARGIN de aire)
   transcript_all.json palabras de todos los clips con su "src"
   report.txt          tramos, silencios, tramos sin voz (acciones/ruido) y palabras dudosas
-Env: MIN_SIL=0.35  MARGIN=0.12  THR_DB (umbral absoluto; por defecto voz_mediana-22 dB, entre -45 y -28)
+Env: MIN_SIL=0.35  MARGIN=0.12  THR_DB (umbral absoluto; por defecto mitad entre ruido p20 y voz mediana, entre -48 y -28)
 """
 import json, os, sys, subprocess
 import numpy as np, soundfile as sf
@@ -43,7 +43,8 @@ for pair in args:
     db, dur = rms_db(clip)
     t = np.arange(len(db)) * WIN
     voz = np.concatenate([db[(t >= w['start']) & (t <= w['end'])] for w in words]) if words else db
-    thr = float(os.environ.get('THR_DB', np.clip(np.median(voz) - 22, -45, -28)))
+    # umbral: a mitad de camino entre el ruido de fondo (percentil 20) y la mediana de la voz
+    thr = float(os.environ.get('THR_DB', np.clip((np.percentile(db, 20) + np.median(voz)) / 2, -48, -28)))
     quiet = db < thr
     # silencios >= MIN_SIL
     sil, i = [], 0

@@ -2,7 +2,7 @@
 """Subtítulos POV: una palabra por bloque, MAYÚSCULAS, blanco con sombra, fuera de la zona segura.
 
 Uso (CLI):  python3 subs_pov.py <edl.json> <transcripcion.json> <9x16|3x4> <salida.ass> [subs_fix.json]
-subs_fix.json: {"<start con 2 decimales>": "TEXTO"}  ("" borra la palabra)
+subs_fix.json: {"<start con 2 decimales>": "TEXTO"} o {"<start>|<palabra>": ...}; con varios clips, prefijo "<clip>@" (ej. "c5.mov@9.62|paca")  ("" borra)
 Los tiempos de las palabras se pasan al tiempo del video cortado según los tramos de edl.json.
 """
 import json, os, sys
@@ -44,28 +44,48 @@ def fit_size(text, avail):
 
 
 def map_words(edl, words, fix):
-    """Palabras -> [(inicio, fin, TEXTO)] en el tiempo del video cortado."""
-    items, off = [], 0.0
+    """Palabras -> [(inicio, fin, TEXTO)] en el tiempo del video cortado.
+    Cada palabra va al tramo con el que más se superpone (Whisper suele estirar el fin de una
+    palabra sobre un silencio que se cortó); se descarta solo si casi no queda dentro de ningún tramo."""
     default_src = edl.get('src')
+    segs, off = [], 0.0
     for r in edl['ranges']:
-        rs, re_ = r['start'], r['end']
-        src = r.get('src', default_src)
-        for w in words:
+        segs.append((r.get('src', default_src), r['start'], r['end'], off))
+        off += r['end'] - r['start']
+    items = []
+    for w in words:
+        best = None
+        for src, rs, re_, o in segs:
             if w.get('src', src) != src:
                 continue
-            mid = (w['start'] + w['end']) / 2
-            if not (rs <= mid <= re_):
-                continue
-            key = f"{w['start']:.2f}"
-            txt = fix.get(key, w.get('text') or w.get('word') or '')
-            txt = txt.strip().strip(STRIP).upper()
-            if not txt:
-                continue
-            s = off + max(w['start'], rs) - rs + SHIFT
-            e = off + min(w['end'], re_) - rs + SHIFT
-            items.append([s, min(e, off + re_ - rs), txt])
-        off += re_ - rs
-    return items, off
+            ov = min(w['end'], re_) - max(w['start'], rs)
+            if ov > 0 and (best is None or ov > best[0]):
+                best = (ov, rs, re_, o)
+        dur = max(w['end'] - w['start'], 0.01)
+        if best is None or best[0] < min(0.08, 0.4 * dur):
+            continue
+        ov, rs, re_, o = best
+        raw = (w.get('text') or w.get('word') or '').strip()
+        # clave "inicio|palabra" (desempata palabras con el mismo inicio) o solo "inicio"
+        k2, k1 = f"{w['start']:.2f}|{raw.strip(STRIP)}", f"{w['start']:.2f}"
+        sb = os.path.basename(str(w.get('src', default_src) or ''))
+        # orden: "clip@inicio|palabra", "clip@inicio", "inicio|palabra", "inicio"
+        txt = next((fix[k] for k in (f'{sb}@{k2}', f'{sb}@{k1}', k2, k1) if k in fix), raw)
+        txt = txt.strip().strip(STRIP).upper()
+        if not txt:
+            continue
+        s = o + max(w['start'], rs) - rs + SHIFT
+        e = o + min(w['end'], re_) - rs + SHIFT
+        items.append([s, min(e, o + re_ - rs), txt])
+    items.sort(key=lambda x: x[0])
+    # palabras que arrancan casi juntas (< 0,12 s) van en el mismo bloque, así no se pisan
+    merged = []
+    for it in items:
+        if merged and it[0] - merged[-1][0] < 0.12:
+            merged[-1][1] = max(merged[-1][1], it[1]); merged[-1][2] += ' ' + it[2]
+        else:
+            merged.append(it)
+    return merged, off
 
 
 def make_ass(edl, transcript, fmt, fix=None):
