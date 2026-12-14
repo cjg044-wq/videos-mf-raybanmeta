@@ -98,7 +98,8 @@ def make_ass(edl, transcript, fmt, fix=None):
     words = transcript.get('words') or [w for s in transcript.get('segments', []) for w in s.get('words', [])]
     words = [w for w in words if w.get('type', 'word') == 'word']
     items, total = map_words(edl, words, fix or {})
-    avail = F['W'] - F['L'] - F['R']
+    # centrado exacto en el medio del cuadro: ancho simétrico respetando el margen más grande
+    avail = F['W'] - 2 * max(F['L'], F['R'])
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {F['W']}
@@ -129,7 +130,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         w_px = ImageFont.truetype(FONT, fs).getlength(t) * SCALEX / 100 + 2 * OUTLINE
         peak = max(100, min(POP_PEAK, int(100 * avail * 0.98 / w_px)))
         sx = lambda pct: int(SCALEX * pct / 100)
-        x, y = F['L'] + avail // 2, F['H'] - F['BOTTOM'] - JUMP   # reposo 18 px arriba: el salto arranca en el límite
+        x, y = F['W'] // 2, F['H'] - F['BOTTOM'] - JUMP   # reposo 18 px arriba: el salto arranca en el límite
         pop = (f'\\move({x},{y + JUMP},{x},{y},0,{T_END})'
                f'\\fscx{sx(POP_FROM)}\\fscy{POP_FROM}'
                f'\\t(0,{T_PEAK},\\fscx{sx(peak)}\\fscy{peak})'

@@ -92,6 +92,7 @@ python3 $KIT/scripts/transcribe.py out/<nombre>_3x4.mp4 edit/check.json   # veri
 
 El 3:4 cubre los dos modos en que las apps pueden mostrarlo (con barras o agrandado para llenar 9:16).
 
+- **Centrado exacto en el medio del cuadro (x = 540)**: el ancho disponible es simétrico con el margen lateral más grande (9:16 x 140–940, 3:4 x 240–840), así no queda corrido a la izquierda.
 - Estilo (de la referencia): **una palabra por bloque**, MAYÚSCULAS, blanco, Outfit ExtraBold 78 px angostada (ScaleX 88), **reborde negro grueso (Outline 5)** y sombra 3 para que resalte sobre cualquier fondo; palabras largas se achican solas.
 - **Entrada con salto** (medida cuadro a cuadro en la referencia): la palabra arranca al 80 %, en ~45 ms se pasa al **135 %** y en ~130 ms se acomoda al 100 %, subiendo 18 px. La posición de reposo queda 18 px arriba del límite para que el salto arranque justo en el borde de la zona segura y nunca la pise; el pico se limita en palabras largas para no salirse a los costados. Variables `OUTLINE`, `SHADOW` y `POP_*` en `subs_pov.py`. La referencia ponía los subtítulos dentro de la zona tapada: **no copiar esa altura**.
 - Cada palabra va desde su inicio (+0,1 s, Whisper adelanta) hasta la siguiente; mínimo 0,25 s; tras una pausa, hasta 0,2 s más (máx. 0,8 s).
