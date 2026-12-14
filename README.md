@@ -28,7 +28,7 @@ python3 $KIT/scripts/safezone_check.py out/video_3x4.mp4 3x4 out/sz_3x4.jpg
 | `transcribe.py` | Whisper local con tiempo y confianza por palabra; pide las muletillas (`--no-fillers` lo apaga). `--start/--end` para re-transcribir un pedazo; `--prompt` para dar contexto. |
 | `analyze.py` | Silencios ≥ 0,35 s (margen 0,12 s), tramos sin voz y palabras/segmentos dudosos. Escribe `edl_draft.json` y `report.txt`. |
 | `fillers.py` | Corta muletillas (eh, este, o sea, sí, bueno de relleno) de los tramos, ajustando cada corte al punto de menor energía. |
-| `subs_pov.py` | ASS de una palabra por bloque, MAYÚSCULAS, blanco con reborde negro grueso, entrada con salto (80→135→100 %, sube 18 px); achica palabras largas para que entren. |
+| `subs_pov.py` | ASS de una palabra por bloque (salvo **25% DE DESCUENTO**, **MARTINFIERROMATES.COM.AR** y **6 CUOTAS SIN INTERÉS**, que van juntas en una línea), MAYÚSCULAS, blanco con reborde negro grueso, entrada con salto (80→135→100 %, sube 18 px); achica palabras largas para que entren. |
 | `build.py` | Corta (fades de 30 ms), arma **9:16 y 3:4**, subtítulos, loudnorm −14 LUFS, y **verifica** que ningún subtítulo toque la zona segura. |
 | `safezone_check.py` | Hoja de frames con las zonas tapadas pintadas de rojo. |
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Subtítulos POV: una palabra por bloque, MAYÚSCULAS, blanco con sombra, fuera de la zona segura.
+"""Subtítulos POV: una palabra por bloque (salvo frases agrupadas: 25% DE DESCUENTO, MARTINFIERROMATES.COM.AR, 6 CUOTAS SIN INTERÉS), MAYÚSCULAS, blanco con sombra, fuera de la zona segura.
 
 Uso (CLI):  python3 subs_pov.py <edl.json> <transcripcion.json> <9x16|3x4> <salida.ass> [subs_fix.json]
 subs_fix.json: {"<start con 2 decimales>": "TEXTO"} o {"<start>|<palabra>": ...}; con varios clips, prefijo "<clip>@" (ej. "c5.mov@9.62|paca")  ("" borra)
@@ -90,7 +90,81 @@ def map_words(edl, words, fix):
             merged[-1][1] = max(merged[-1][1], it[1]); merged[-1][2] += ' ' + it[2]
         else:
             merged.append(it)
-    return merged, off
+    return group_phrases(merged), off
+
+
+# --- Frases que van juntas en un solo bloque (una sola línea), en vez de palabra por palabra ---
+# "25% DE DESCUENTO" (con el símbolo pegado), "MARTINFIERROMATES.COM.AR" y "6 CUOTAS SIN INTERÉS".
+NUMS = {'UNO': '1', 'UNA': '1', 'DOS': '2', 'TRES': '3', 'CUATRO': '4', 'CINCO': '5', 'SEIS': '6',
+        'SIETE': '7', 'OCHO': '8', 'NUEVE': '9', 'DIEZ': '10', 'DOCE': '12', 'DIECIOCHO': '18',
+        'QUINCE': '15', 'VEINTE': '20', 'TREINTA': '30', 'CUARENTA': '40', 'CINCUENTA': '50'}
+MAX_GAP = 0.8   # si entre dos palabras hay más de esto, no se agrupan
+
+
+def _norm(t):
+    import unicodedata
+    t = unicodedata.normalize('NFD', t.upper())
+    return ''.join(c for c in t if unicodedata.category(c) != 'Mn').strip(STRIP)
+
+
+def _num(t):
+    n = _norm(t).replace('%', '')
+    return n if n.isdigit() else NUMS.get(n)
+
+
+def _match(toks, i):
+    """Devuelve (cantidad de bloques, texto) si en toks[i:] arranca una frase a agrupar."""
+    T = [_norm(x) for x in toks[i:i + 8]]
+    if not T:
+        return None
+    # web: MARTINFIERROMATES [.COM | COM | PUNTO COM] [.AR | AR | PUNTO AR]
+    if 'MARTINFIERROMATES' in T[0].replace(' ', '').replace('.', ''):
+        k = 1
+        while k < len(T) and T[k].replace('.', '') in ('COM', 'AR', 'PUNTO', 'COMAR', 'COM AR'):
+            k += 1
+        return k, 'MARTINFIERROMATES.COM.AR'
+    n = _num(toks[i])
+    if n is None:
+        return None
+    # porcentaje: 25 % | 25% | 25 POR CIENTO  [DE DESCUENTO]
+    k = None
+    if T[0].endswith('%'):
+        k = 1
+    elif len(T) > 1 and T[1] == '%':
+        k = 2
+    elif len(T) > 2 and T[1] == 'POR' and T[2] == 'CIENTO':
+        k = 3
+    if k:
+        txt = f'{n}%'
+        if T[k:k + 2] == ['DE', 'DESCUENTO']:
+            k += 2; txt += ' DE DESCUENTO'
+        return k, txt
+    # cuotas: 6 CUOTAS [SIN INTERÉS | FIJAS]
+    if len(T) > 1 and T[1] == 'CUOTAS':
+        k, txt = 2, f'{n} CUOTAS'
+        if T[2:4] == ['SIN', 'INTERES']:
+            k += 2; txt += ' SIN INTERÉS'
+        elif T[2:3] == ['FIJAS']:
+            k += 1; txt += ' FIJAS'
+        return k, txt
+    return None
+
+
+def group_phrases(items):
+    out, i = [], 0
+    toks = [it[2] for it in items]
+    while i < len(items):
+        m = _match(toks, i)
+        if m:
+            k, txt = m
+            # no juntar a través de un hueco largo (otro tramo / otra frase)
+            j = i + 1
+            while j < i + k and items[j][0] - items[j - 1][1] <= MAX_GAP:
+                j += 1
+            if j == i + k:
+                out.append([items[i][0], items[i + k - 1][1], txt]); i += k; continue
+        out.append(items[i]); i += 1
+    return out
 
 
 def make_ass(edl, transcript, fmt, fix=None):
